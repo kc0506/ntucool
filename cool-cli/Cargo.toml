@@ -1,13 +1,13 @@
 [package]
 name = "ntucool"
-description = "NTU COOL command-line client. NTU-only — login goes through NTU's ADFS SAML flow. Installs the `cool` binary."
+description = "NTU COOL command-line client + MCP server. NTU-only — login goes through NTU's ADFS SAML flow. Installs the `cool` binary; `cool mcp` runs the MCP server."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
 readme = "../README.md"
-keywords = ["ntu", "canvas", "lms", "cool"]
+keywords = ["ntu", "canvas", "lms", "mcp", "cool"]
 categories = ["command-line-utilities"]
 
 [[bin]]
@@ -34,3 +34,11 @@ chrono = { version = "0.4", features = ["serde"] }
 crossterm = { version = "0.28", features = ["event-stream"] }
 ratatui = { version = "0.29", features = ["crossterm"] }
 indicatif = "0.17"
+
+# `cool mcp` — MCP server
+rmcp = { version = "0.8", features = ["server", "macros", "transport-io"] }
+schemars = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+axum = { version = "0.8", default-features = false, features = ["tokio", "http1"] }
+rand = "0.8"

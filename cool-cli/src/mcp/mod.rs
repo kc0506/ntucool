@@ -1,8 +1,8 @@
-//! cool-mcp — MCP server exposing NTU COOL tools to AI assistants.
+//! `cool mcp` — MCP server exposing NTU COOL tools to AI assistants.
 //!
-//! Designed to be launched by an MCP client (Claude Desktop / Cursor / etc.)
-//! over stdio. Reuses `cool-api` for auth (existing session.json) and
-//! `cool-tools` for the actual tool logic.
+//! Launched by an MCP client (Claude Desktop / Cursor / Claude Code) as
+//! `cool mcp` over stdio. Reuses `cool-api` for auth (existing session.json)
+//! and `cool-tools` for the actual tool logic.
 //!
 //! Every tool returns a contract-shape struct from `cool_tools::types` —
 //! deliberately trimmed compared to raw Canvas responses. See `docs/TOOLS.md`
@@ -30,7 +30,7 @@ use serde::Deserialize;
 
 use cool_api::CoolClient;
 
-use crate::file_server::{FileServer, HttpPublisher, StdioPublisher};
+use self::file_server::{FileServer, HttpPublisher, StdioPublisher};
 
 #[derive(Clone)]
 struct CoolServer {
@@ -246,8 +246,8 @@ struct GradesGetArgs {
 struct AssignmentsSubmitArgs {
     course_id: i64,
     assignment_id: i64,
-    /// Local file path(s) on the machine running cool-mcp, uploaded as an
-    /// `online_upload` submission. Mutually exclusive with `text`.
+    /// Local file path(s) on the machine running the MCP server, uploaded as
+    /// an `online_upload` submission. Mutually exclusive with `text`.
     #[serde(default)]
     files: Vec<String>,
     /// Text / HTML body submitted as `online_text_entry`. Mutually exclusive with `files`.
@@ -402,7 +402,7 @@ impl CoolServer {
         json_result(&meta)
     }
 
-    #[tool(description = "Fetch a file's bytes through cool-mcp. Returns FilesFetchResult \
+    #[tool(description = "Fetch a file's bytes through the MCP server. Returns FilesFetchResult \
         {file_id, display_name, mime_type, size_bytes, uri, expires_at?}. The URI scheme depends \
         on the server's serve mode — independent of, and never revealing, the server's internal cache:\n\
         - stdio mode → `file://<output_dir>/<file_id>/<display_name>` to a copy under the publish \
@@ -807,7 +807,7 @@ fn to_mcp_err(e: anyhow::Error) -> ErrorData {
 // ────────────────────────────────────────────────────────────────────────────
 
 /// stdio mode default output dir (where `files_fetch` puts a copy a client
-/// can read). Distinct from cool-mcp's internal cache. Override via
+/// can read). Distinct from the server's internal cache. Override via
 /// `COOL_MCP_OUTPUT_DIR`.
 fn default_stdio_output_dir() -> PathBuf {
     if let Ok(v) = std::env::var("COOL_MCP_OUTPUT_DIR") {
@@ -850,8 +850,9 @@ fn json_result<T: serde::Serialize>(value: &T) -> Result<CallToolResult, ErrorDa
     Ok(CallToolResult::success(vec![Content::text(text)]))
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
+/// Entry point for the `cool mcp` subcommand — runs the MCP server on stdio
+/// until the client disconnects.
+pub async fn serve() -> Result<()> {
     // Log to stderr only — stdout is reserved for the MCP transport.
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
@@ -890,12 +891,12 @@ async fn main() -> Result<()> {
         cache_dir = %cache_dir.display(),
         text_cache_dir = %text_cache_dir.display(),
         publisher = %file_server.describe(),
-        "cool-mcp starting on stdio"
+        "cool mcp — MCP server starting on stdio"
     );
 
     let server = CoolServer::new(client, cache_dir, text_cache_dir, file_server);
     let running = server.serve(stdio()).await?;
     let reason = running.waiting().await?;
-    tracing::info!(?reason, "cool-mcp exited");
+    tracing::info!(?reason, "cool mcp — MCP server exited");
     Ok(())
 }

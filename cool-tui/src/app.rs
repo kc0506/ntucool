@@ -447,7 +447,7 @@ impl App {
                 }
                 // TUI doesn't currently support setting password_cmd; the
                 // session.json above is enough for the TUI itself. To enable
-                // non-interactive re-login (cool-mcp's 401 chain), users
+                // non-interactive re-login (`cool mcp`'s 401 chain), users
                 // should run `cool login` from the terminal and supply a
                 // password_cmd there.
 

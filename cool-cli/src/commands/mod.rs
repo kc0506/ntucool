@@ -79,6 +79,9 @@ pub enum Commands {
 
     /// Per-course grade summary
     Grade(grade::GradeArgs),
+
+    /// Run the MCP server on stdio (for Claude Desktop / Cursor / Claude Code)
+    Mcp,
 }
 
 /// Construct a lazy `CoolClient`. If session.json is missing or expired

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Smoke test for cool-mcp: send init handshake, list tools, call whoami.
-# Reads JSON-RPC responses from stdout, prints them to stderr for inspection.
+# Smoke test for `cool mcp`: send init handshake, list tools, call whoami.
+# JSON-RPC responses go to stdout; the server's logs land in /tmp/cool-mcp.stderr.
 
 set -e
 
-BIN="${1:-./target/debug/cool-mcp}"
+BIN="${1:-./target/debug/cool}"
 
 if [ ! -x "$BIN" ]; then
-  echo "binary not found: $BIN" >&2
+  echo "binary not found: $BIN — run cargo build -p ntucool" >&2
   exit 1
 fi
 
@@ -19,4 +19,4 @@ fi
   printf '%s\n' '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"whoami","arguments":{}}}'
   # Give the server a beat to respond before we close stdin.
   sleep 1
-} | "$BIN" 2>/tmp/cool-mcp.stderr
+} | "$BIN" mcp 2>/tmp/cool-mcp.stderr

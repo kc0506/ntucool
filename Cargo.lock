@@ -1726,6 +1726,7 @@ name = "ntucool"
 version = "0.0.1"
 dependencies = [
  "anyhow",
+ "axum",
  "chrono",
  "clap",
  "comfy-table",
@@ -1736,14 +1737,19 @@ dependencies = [
  "indicatif",
  "ntucool-api",
  "ntucool-tools",
+ "rand 0.8.5",
  "ratatui",
  "reqwest",
+ "rmcp",
  "rpassword",
+ "schemars",
  "scraper",
  "serde",
  "serde_json",
  "tokio",
  "tokio-util",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -1760,26 +1766,6 @@ dependencies = [
  "tokio",
  "tokio-util",
  "urlencoding",
-]
-
-[[package]]
-name = "ntucool-mcp"
-version = "0.0.1"
-dependencies = [
- "anyhow",
- "axum",
- "chrono",
- "ntucool-api",
- "ntucool-tools",
- "rand 0.8.5",
- "rmcp",
- "schemars",
- "serde",
- "serde_json",
- "tokio",
- "tokio-util",
- "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]

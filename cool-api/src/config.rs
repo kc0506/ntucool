@@ -5,8 +5,8 @@
 //!   2. nearest `.ntucool.json` walking up from the current directory
 //!   3. built-in default (`WriteLevel::None`)
 //!
-//! Both `cool-cli` and `cool-mcp` resolve through here, so the write policy is
-//! identical regardless of which frontend issues the call. Note this is a
+//! Both the `cool` CLI and the `cool mcp` server resolve through here, so the
+//! write policy is identical regardless of which frontend issues the call. Note this is a
 //! convenience/safety gate, not a security boundary — anything that can edit
 //! files or set env vars can change it.
 

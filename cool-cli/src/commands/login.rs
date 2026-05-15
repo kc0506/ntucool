@@ -35,7 +35,7 @@ pub async fn run(opts: &super::GlobalOpts) -> Result<()> {
     eprintln!("Login successful! Session valid for ~24h.");
     eprintln!();
 
-    // Save credentials so cool-mcp can recover from session expiry without
+    // Save credentials so `cool mcp` can recover from session expiry without
     // a human at the keyboard. Three options, defaulting to plaintext: the
     // file is 0600 anyway, so vs "cat ~/.secrets/ntucool" the security
     // profile is identical without the extra setup. Power users who want a

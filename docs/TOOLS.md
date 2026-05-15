@@ -18,13 +18,14 @@
 ## 後端 / 前端分層
 
 ```
-cool-api/      Canvas API client (generated endpoints + auth)
-cool-tools/    純邏輯,純 struct in / struct out,無 IO formatting    ← 唯一真實
-cool-cli/      args parsing + table/json formatting                  ← 薄殼
-cool-mcp/      MCP server,tool schema + JSON adapter                 ← 薄殼
+cool-api/        Canvas API client (generated endpoints + auth)
+cool-tools/      純邏輯,純 struct in / struct out,無 IO formatting  ← 唯一真實
+cool-cli/        `cool` 一個 binary:
+  commands/        args parsing + table/json formatting             ← 薄殼
+  mcp/             `cool mcp`:MCP server,tool schema + JSON adapter ← 薄殼
 ```
 
-`cool-tools` 是契約。CLI 跟 MCP 都呼叫它,輸入輸出都是 plain Rust struct,類型派生 `Serialize/Deserialize/JsonSchema` 給 MCP `Parameters<>` 用。
+`cool-tools` 是契約。CLI subcommand 跟 MCP 都呼叫它,輸入輸出都是 plain Rust struct,類型派生 `Serialize/Deserialize/JsonSchema` 給 MCP `Parameters<>` 用。
 任何 `println!` / table render / progress bar 都不該出現在 `cool-tools`。
 
 ## 命名
@@ -184,7 +185,7 @@ Session TTL 經驗值 ~24 小時(NTU 走 ADFS SAML,cookie 沒有 Max-Age)。`Ses
 
 **Auto re-login**: `CoolClient` 上每個 HTTP 方法在 401 時走 `try_relogin_if_stale` chain — 讀 `Credentials`(走 sentinel-aware `resolve_password`,擋 placeholder `echo TODO` 之類)→ `saml_login` → 寫回 session.json → retry 一次。並發 401 經由 `relogin_lock` + generation counter 做 single-flight,不會 fan-out N 次 saml_login。`CoolClient::from_default_session_lazy()` 允許在沒 session.json 時起服務,首次 request 由同一條 chain 觸發初次登入。
 
-## File Serving (cool-mcp)
+## File Serving (cool mcp)
 
 兩個獨立概念,不可混用:
 

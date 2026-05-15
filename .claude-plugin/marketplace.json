@@ -10,7 +10,7 @@
     {
       "name": "ntucool",
       "source": "./plugins/ntucool",
-      "description": "NTU COOL CLI + MCP server. After installing this plugin, run /ntucool:setup — it installs the `cool` and `ntucool-mcp` binaries (prebuilt for linux/windows, cargo install for macOS) and walks you through `cool login`.",
+      "description": "NTU COOL CLI + MCP server. After installing this plugin, run /ntucool:setup — it installs the `cool` binary (prebuilt for linux/windows, cargo install for macOS) and walks you through `cool login`.",
       "category": "productivity",
       "tags": ["ntu", "canvas", "lms", "education", "taiwan"],
       "homepage": "https://github.com/kc0506/ntucool"

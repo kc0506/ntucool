@@ -23,7 +23,7 @@ pub struct PaginatedResponse<T> {
 /// monotonically-increasing generation counter so concurrent 401 callers can
 /// tell whether someone else already re-logged-in (single-flight). The
 /// session is `Option` so the client can be constructed BEFORE any session
-/// exists — useful for long-running servers (cool-mcp) that want to start
+/// exists — useful for long-running servers (`cool mcp`) that want to start
 /// up cleanly on a fresh machine and recover via the 401 path on the first
 /// request.
 pub struct CoolClient {

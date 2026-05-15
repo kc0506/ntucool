@@ -1,29 +1,29 @@
 ---
 name: ntucool
-description: NTU COOL (cool.ntu.edu.tw) — National Taiwan University's Canvas LMS. Use when working with NTU course materials, assignments, grades, announcements, or PDFs. Provides CLI (`cool`) and MCP server (`ntucool-mcp`). NTU-only (ADFS SAML auth).
+description: NTU COOL (cool.ntu.edu.tw) — National Taiwan University's Canvas LMS. Use when working with NTU course materials, assignments, grades, announcements, or PDFs. Provides the `cool` CLI and its `cool mcp` MCP server. NTU-only (ADFS SAML auth).
 ---
 
 # ntucool
 
-NTU COOL is National Taiwan University's Canvas LMS instance at `https://cool.ntu.edu.tw`. This skill covers the `cool` CLI and `ntucool-mcp` MCP server distributed at <https://github.com/kc0506/ntucool>.
+NTU COOL is National Taiwan University's Canvas LMS instance at `https://cool.ntu.edu.tw`. This skill covers the `cool` CLI and its `cool mcp` MCP server, distributed at <https://github.com/kc0506/ntucool>.
 
 **Scope**: NTU students working with their own enrolments — list/search courses, find PDFs, read assignments, check grades and submissions. Not for admins. Not for non-NTU Canvas instances (login is hardcoded to NTU's ADFS SAML SSO).
 
 ## Setup gate — run BEFORE the first ntucool tool call
 
-The plugin manifest can't install binaries or prompt for a password, so the first interaction in any session must verify setup. Do this *once* per conversation, before any ntucool tool/CLI call:
+The plugin manifest can't install the `cool` binary or prompt for a password, so the first interaction in any session must verify setup. Do this *once* per conversation, before any ntucool tool/CLI call:
 
 ```bash
-which cool ntucool-mcp 2>/dev/null && cool whoami 2>&1 | head -1
+which cool 2>/dev/null && cool whoami 2>&1 | head -1
 ```
 
-- All three lines present and `whoami` returns user info → setup OK, proceed.
+- `cool` resolves to a path and `whoami` returns user info → setup OK, proceed.
 - Anything missing or `whoami` errors with 401 / "not logged in" / "command not found" → setup is incomplete. Drive the user through it before answering their original question.
 
 The full setup procedure (install via prebuilt installer + `cool login`) is in the `/ntucool:setup` slash command. Either:
 
 - Tell the user to run `/ntucool:setup` and wait, OR
-- Run the install step yourself (it's a single `curl … | sh` per binary, see `commands/setup.md`), then have the user type `! cool login` (interactive — Bash tool can't drive the password prompt).
+- Run the install step yourself (a single `curl … | sh`, see `commands/setup.md`), then have the user type `! cool login` (interactive — Bash tool can't drive the password prompt).
 
 After setup completes, resume the user's original task without making them re-ask.
 

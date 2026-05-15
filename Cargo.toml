@@ -1,5 +1,5 @@
 [workspace]
-members = ["cool-api", "cool-cli", "cool-mcp", "cool-tools", "cool-tui", "mcp-minimal"]
+members = ["cool-api", "cool-cli", "cool-tools", "cool-tui", "mcp-minimal"]
 resolver = "2"
 
 [workspace.package]

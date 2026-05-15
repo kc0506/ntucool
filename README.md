@@ -11,7 +11,7 @@ NTU-only: login goes through NTU's ADFS SAML flow. The interfaces follow Canvas 
 
 ## Install
 
-ntucool is two binaries — `cool` (CLI) and `ntucool-mcp` (MCP server). The Claude Code plugin is a thin layer that installs and drives them; if you use Claude Code, that's the only section you need.
+ntucool is a single binary, `cool` — a CLI, with `cool mcp` running the MCP server. The Claude Code plugin is a thin layer that installs and drives it; if you use Claude Code, that's the only section you need.
 
 ### Claude Code Quickstart
 
@@ -22,25 +22,23 @@ This repo contains a Claude Code plugin — a usage skill for AI agents, the `/n
 /plugin install ntucool@ntucool
 ```
 
-Then run `/ntucool:setup`. It installs the `cool` and `ntucool-mcp` binaries and walks you through login. After that the MCP tools and the `cool` CLI both work; you can skip the rest of this section.
+Then run `/ntucool:setup`. It installs the `cool` binary and walks you through login. After that the MCP tools and the `cool` CLI both work; you can skip the rest of this section.
 
 ### CLI, or another MCP client
 
-For a plain terminal CLI, or to wire `ntucool-mcp` into Claude Desktop / Cursor, install the binaries directly:
+For a plain terminal CLI, or to wire the MCP server (`cool mcp`) into Claude Desktop / Cursor, install the `cool` binary directly:
 
 <details>
-<summary>Linux / Windows — prebuilt binaries (no Rust needed)</summary>
+<summary>Linux / Windows — prebuilt binary (no Rust needed)</summary>
 
 ```sh
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/kc0506/ntucool/releases/latest/download/ntucool-installer.sh | sh
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/kc0506/ntucool/releases/latest/download/ntucool-mcp-installer.sh | sh
 ```
 
 Windows PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy ByPass -c "irm https://github.com/kc0506/ntucool/releases/latest/download/ntucool-installer.ps1 | iex"
-powershell -ExecutionPolicy ByPass -c "irm https://github.com/kc0506/ntucool/releases/latest/download/ntucool-mcp-installer.ps1 | iex"
 ```
 </details>
 
@@ -48,7 +46,7 @@ powershell -ExecutionPolicy ByPass -c "irm https://github.com/kc0506/ntucool/rel
 <summary>macOS, or building from source</summary>
 
 ```sh
-cargo install ntucool ntucool-mcp
+cargo install ntucool
 ```
 
 macOS prebuilt binaries aren't available yet — install from source with `cargo` for now.
@@ -62,7 +60,7 @@ cool login
 
 ### Other AI Agents
 
-The core of `ntucool` — the two binaries — is agent-framework-agnostic. Any AI agent with shell access and an MCP client can set it up the same way Claude Code does; the usage skill at `plugins/ntucool/skills/ntucool/SKILL.md` works as plain guidance you can hand to any agent.
+The core of `ntucool` — the `cool` binary — is agent-framework-agnostic. Any AI agent with shell access and an MCP client can set it up the same way Claude Code does; the usage skill at `plugins/ntucool/skills/ntucool/SKILL.md` works as plain guidance you can hand to any agent.
 
 ## CLI
 
@@ -104,13 +102,14 @@ Some commands also ship an interactive TUI — e.g. `cool assignment`.
 
 ## MCP
 
-`ntucool-mcp` is a stdio MCP server. Claude Desktop / Cursor config:
+`cool mcp` runs a stdio MCP server. Claude Desktop / Cursor config:
 
 ```json
 {
   "mcpServers": {
     "ntucool": {
-      "command": "ntucool-mcp"
+      "command": "cool",
+      "args": ["mcp"]
     }
   }
 }
