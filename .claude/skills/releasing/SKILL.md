@@ -101,12 +101,17 @@ dist-manifest.json + source.tar.gz
 ## Known caveats — surface these in the release notes
 
 - **macOS prebuilt is disabled.** `dist-workspace.toml` has it commented out (GitHub free-tier macOS runner queue stalled v0.0.1 for 12h+). macOS users currently can't `cargo install ntucool` either — the crate has never been pushed to crates.io. State this honestly in the release announcement.
-- **No self-update yet.** `install-updater = false` in `dist-workspace.toml`. Users update by re-running the same `curl ...releases/latest/download/ntucool-installer.sh | sh` (the `/latest/` URL auto-resolves to the newest tag).
+- **`cool update` available since v0.0.3.** The embedded `axoupdater` reads an install-receipt that cargo-dist's shell/powershell installer drops at `$XDG_CONFIG_HOME/ntucool/ntucool-receipt.json`. Users on v0.0.2 or older need one last manual `curl ...installer.sh | sh` to reach a binary that has the subcommand; from then on `cool update` self-sustains. `cargo install` users never have a receipt — error message in `commands/update.rs` tells them to `cargo install ntucool --force`.
 - **Plugin / binary version skew is possible.** A user can have plugin v0.0.3 with binary v0.0.1 (or reversed). `setup.md` doesn't (yet) check version drift.
+
+## Pitfalls (post-mortems of past mistakes)
+
+- **`install-updater = true` is NOT what makes the receipt get written.** v0.0.3 set this flag thinking it was needed for `cool update` to find a receipt. Wrong — cargo-dist 0.9+ writes the receipt regardless. The flag actually ships a *standalone* `ntucool-update` binary alongside `cool`, undoing the single-binary principle. v0.0.4 reverted to `false`. **Keep it `false`** unless you specifically want a separate updater binary on PATH. Verify by checking `gh release view v0.0.X --json assets` — there should be NO `ntucool-x86_64-*-update` entries.
+- **Don't push the tag before pushing main.** If origin/main has commits you don't have locally (e.g. the user pushed a README edit while you were preparing the bump), pushing the tag first succeeds but pushing the branch fails with non-fast-forward. Recovery sequence: `gh run cancel <id>` for any triggered CI, `git push origin :v0.0.X` to delete the orphan tag, `git pull --rebase` (or `git fetch && git rebase origin/main`), `git tag v0.0.X` at the rebased HEAD, then `git push origin HEAD:main v0.0.X` together.
+- **Main worktree may have uncommitted WIP that blocks a local fast-forward.** If `git -C <main-worktree> merge --ff-only` reports "Your local changes would be overwritten", do NOT stash the user's WIP without asking. Push the worktree branch directly to origin/main with `git push origin HEAD:main` from the release worktree — this updates origin without touching the main worktree's working tree.
 
 ## What this skill does NOT cover
 
 - `cargo publish` to crates.io — never done, namespace deferred indefinitely
 - macOS-target restoration in cargo-dist
-- Switching to a self-updater (`install-updater = true` + `axoupdater` integration)
 - Generating release notes from git log automatically (do it by hand for now)
