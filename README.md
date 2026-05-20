@@ -3,7 +3,7 @@
 > [!WARNING]
 > This is an **unofficial** project. Use it at your own risk, and responsibly.
 
-NTU COOL (cool.ntu.edu.tw) CLI + MCP server + SDK (WIP).
+[NTU COOL](https://cool.ntu.edu.tw) CLI + MCP server + SDK (WIP).
 
 ## Usage
 
