@@ -130,6 +130,27 @@ Some commands also ship an interactive TUI — e.g. `cool assignment`.
 | PDFs | `pdf_search`, `pdf_extract` |
 | Self grading | `submissions_mine`, `grades_get` |
 
+## Config
+
+**`write_level`** gates `assignments_submit` (the only write tool). Resolved highest-precedence first:
+
+1. Env `NTUCOOL_WRITE_LEVEL=guarded` — one-off
+2. Nearest `.ntucool.json` walking up from cwd — per-project, e.g. `{"write_level": "guarded"}`
+3. Default `none`
+
+| Value | Allows |
+|---|---|
+| `none` (default) | nothing — every submit refused |
+| `safe` | only risk-free submissions |
+| `guarded` | risky submissions when the caller passes `i_understand=true` |
+| `unguarded` | no checks (Canvas is the sole authority) |
+
+**Auto-managed paths** (written by `cool login` / the MCP server, normally no manual edits):
+
+- `$XDG_DATA_HOME/ntucool/session.json` — session cookie
+- `$XDG_CONFIG_HOME/ntucool/credentials.json` — optional, mode `0600`
+- `$XDG_CACHE_HOME/cool-mcp/` — file/PDF cache (safe to delete)
+
 ## Reference
 
 `docs/TOOLS.md` and `plugins/ntucool/skills/ntucool/SKILL.md` carry the full per-tool contract — more comprehensive than this page, but noisier.
