@@ -11,7 +11,7 @@ NTU-only: login goes through NTU's ADFS SAML flow. The interfaces follow Canvas 
 
 ## Install
 
-ntucool is a single binary, `cool` — a CLI, with `cool mcp` running the MCP server. The Claude Code plugin is a thin layer that installs and drives it; if you use Claude Code, that's the only section you need.
+All features are provided by a single binary, `cool` — a CLI, with `cool mcp` running the MCP server. You must install and run it on your machine.
 
 ### Claude Code Quickstart
 
@@ -24,7 +24,7 @@ This repo provides a Claude Code plugin. Note that it only contains skills/comma
 
 Then run `/ntucool:setup`. It installs the `cool` binary and walks you through login. After that the MCP tools and the `cool` CLI both work; you can skip the rest of this section.
 
-### CLI, or another MCP client
+### CLI
 
 For a plain terminal CLI, or to wire the MCP server (`cool mcp`) into Claude Desktop / Cursor, install the `cool` binary directly:
 
