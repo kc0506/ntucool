@@ -11,7 +11,7 @@
 
 pub mod auth;
 mod file_server;
-mod oauth;
+pub mod oauth;
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -38,7 +38,7 @@ use cool_api::CoolClient;
 
 use self::auth::{AuthState, Tokens};
 use self::file_server::{FileServer, HttpPublisher, StdioPublisher};
-use self::oauth::{OAuthState, PairingCode};
+use self::oauth::{OAuthState, Pairing};
 
 #[derive(Clone)]
 struct CoolServer {
@@ -869,6 +869,83 @@ fn build_client() -> CoolClient {
     client
 }
 
+/// Normalize the operator's `--public-base` (or the loopback fallback) and
+/// emit warnings to stderr for the two most common deploy footguns:
+///   1. no `--public-base` + loopback bind → remote clients can't reach this
+///   2. `http://` scheme on a non-loopback host → OAuth clients (Claude.ai,
+///      ChatGPT) require HTTPS and will refuse to add the connector
+fn resolve_public_base(explicit: Option<&str>, actual: SocketAddr) -> String {
+    let (url, explicit_flag) = match explicit {
+        Some(raw) => (normalize_url(raw), true),
+        None => (format!("http://{actual}"), false),
+    };
+    let (scheme, host) = parse_scheme_host(&url);
+    let loopback = is_loopback_host(&host);
+
+    if !explicit_flag && loopback {
+        eprintln!();
+        eprintln!("  ⚠  --public-base not given; defaulting to {url}");
+        eprintln!("     A loopback URL won't reach remote AI clients. Once you have");
+        eprintln!("     a tunnel, restart with `--public-base https://<your-tunnel-url>`.");
+    }
+    if scheme == "http" && !loopback {
+        eprintln!();
+        eprintln!("  ⚠  --public-base scheme is http:// on a non-loopback host.");
+        eprintln!("     Claude.ai / ChatGPT require https://, and will refuse to add");
+        eprintln!("     a custom connector served over plain HTTP. Put TLS in front,");
+        eprintln!("     or use a tunnel that terminates TLS (cloudflared / Tailscale).");
+    }
+    url
+}
+
+fn normalize_url(s: &str) -> String {
+    let s = s.trim().trim_end_matches('/');
+    let Some(idx) = s.find("://") else {
+        return s.to_string();
+    };
+    let (scheme, after) = s.split_at(idx);
+    let after = &after[3..];
+    let (host_port, path) = match after.find('/') {
+        Some(i) => (&after[..i], &after[i..]),
+        None => (after, ""),
+    };
+    format!(
+        "{}://{}{}",
+        scheme.to_ascii_lowercase(),
+        host_port.to_ascii_lowercase(),
+        path
+    )
+}
+
+fn parse_scheme_host(url: &str) -> (String, String) {
+    let Some(idx) = url.find("://") else {
+        return (String::new(), url.to_string());
+    };
+    let scheme = &url[..idx];
+    let rest = &url[idx + 3..];
+    let host_port = match rest.find('/') {
+        Some(i) => &rest[..i],
+        None => rest,
+    };
+    let host = if let Some(rest) = host_port.strip_prefix('[') {
+        // IPv6 literal: [::1] or [::1]:8765
+        match rest.find(']') {
+            Some(i) => &rest[..i],
+            None => host_port,
+        }
+    } else {
+        match host_port.rfind(':') {
+            Some(i) => &host_port[..i],
+            None => host_port,
+        }
+    };
+    (scheme.to_string(), host.to_string())
+}
+
+fn is_loopback_host(host: &str) -> bool {
+    matches!(host, "127.0.0.1" | "0.0.0.0" | "::1" | "localhost")
+}
+
 fn ensure_cache_dirs() -> (PathBuf, PathBuf) {
     let cache_dir = cool_api::paths::mcp_files_cache_dir();
     let text_cache_dir = cool_api::paths::mcp_text_cache_dir();
@@ -956,10 +1033,7 @@ pub async fn serve_http(opts: HttpServeOpts) -> Result<()> {
         .await
         .with_context(|| format!("bind {}", opts.bind))?;
     let actual = listener.local_addr()?;
-    let public_base = opts
-        .public_base
-        .clone()
-        .unwrap_or_else(|| format!("http://{actual}"));
+    let public_base = resolve_public_base(opts.public_base.as_deref(), actual);
 
     // HttpPublisher is Clone — the underlying token map is Arc'd, so `router()`
     // and `FileServer::Http(publisher)` share state.
@@ -991,7 +1065,8 @@ pub async fn serve_http(opts: HttpServeOpts) -> Result<()> {
             .merge(files_router)
     } else {
         let tokens = Tokens::open(cool_api::paths::mcp_tokens_path())?;
-        let pairing = Arc::new(PairingCode::fresh());
+        let pairing = Pairing::open(cool_api::paths::mcp_pairing_path())?;
+        let pairing_code = pairing.ensure()?;
         let auth_state = AuthState {
             tokens: tokens.clone(),
             public_base: public_base.clone(),
@@ -1008,9 +1083,9 @@ pub async fn serve_http(opts: HttpServeOpts) -> Result<()> {
         eprintln!("  cool mcp — HTTP listening on http://{actual}");
         eprintln!("  Public base: {public_base}");
         eprintln!();
-        eprintln!("  Pairing code (valid 1h — paste into consent page):");
+        eprintln!("  Pairing code (rotate with `cool mcp pairing rotate`):");
         eprintln!();
-        eprintln!("      {}", pairing.display());
+        eprintln!("      {}", pairing_code);
         eprintln!();
         eprintln!("  Add to AI client: {}/mcp", public_base.trim_end_matches('/'));
         if existing > 0 {

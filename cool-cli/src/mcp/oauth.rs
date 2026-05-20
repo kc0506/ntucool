@@ -15,9 +15,11 @@
 //!   POST /token                                    PKCE S256 → bearer
 
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use anyhow::{Context, Result};
 use axum::{
     extract::{Form, Query, State},
     http::{header, StatusCode},
@@ -31,7 +33,6 @@ use sha2::{Digest, Sha256};
 
 use super::auth::{self, Tokens};
 
-const PAIRING_TTL: Duration = Duration::from_secs(60 * 60); // 1h (was 10min — lifted to forgive sleepy owners)
 const AUTHZ_CODE_TTL: Duration = Duration::from_secs(5 * 60);
 
 // ── public state, plumbed into router ────────────────────────────────────────
@@ -40,33 +41,86 @@ const AUTHZ_CODE_TTL: Duration = Duration::from_secs(5 * 60);
 pub struct OAuthState {
     pub public_base: String,
     pub tokens: Tokens,
-    pub pairing: Arc<PairingCode>,
+    pub pairing: Pairing,
     pub authz_codes: Arc<Mutex<HashMap<String, AuthzCodeEntry>>>,
 }
 
-pub struct PairingCode {
-    code: String,
-    born_at: Instant,
+/// Disk-backed pairing code — single-line file at `mcp_pairing_path`. Persists
+/// across server restarts (so a headless `cool mcp` can be paired later via
+/// `cool mcp pairing show` over ssh) but is rotatable on demand.
+#[derive(Clone)]
+pub struct Pairing {
+    path: PathBuf,
 }
 
-impl PairingCode {
-    pub fn fresh() -> Self {
-        Self {
-            code: mint_pairing(),
-            born_at: Instant::now(),
+impl Pairing {
+    pub fn open(path: PathBuf) -> Result<Self> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .with_context(|| format!("create {}", parent.display()))?;
+        }
+        Ok(Self { path })
+    }
+
+    /// Read the current code, or `None` if the file is missing/empty.
+    pub fn read(&self) -> Result<Option<String>> {
+        if !self.path.exists() {
+            return Ok(None);
+        }
+        let s = std::fs::read_to_string(&self.path)
+            .with_context(|| format!("read {}", self.path.display()))?;
+        let trimmed = s.trim().to_string();
+        Ok(if trimmed.is_empty() { None } else { Some(trimmed) })
+    }
+
+    /// Generate a new code, write it, return it. Replaces any existing code.
+    pub fn rotate(&self) -> Result<String> {
+        let code = mint_pairing();
+        write_atomic(&self.path, &code)?;
+        Ok(code)
+    }
+
+    /// Read existing code; if none, generate and persist one.
+    pub fn ensure(&self) -> Result<String> {
+        match self.read()? {
+            Some(c) => Ok(c),
+            None => self.rotate(),
         }
     }
 
-    pub fn display(&self) -> &str {
-        &self.code
+    /// Remove the pairing file — subsequent `/authorize/confirm` calls fail
+    /// until `rotate()` (or `ensure()`) creates a new one.
+    pub fn clear(&self) -> Result<()> {
+        if self.path.exists() {
+            std::fs::remove_file(&self.path)
+                .with_context(|| format!("remove {}", self.path.display()))?;
+        }
+        Ok(())
     }
 
     fn matches(&self, presented: &str) -> bool {
-        if self.born_at.elapsed() > PAIRING_TTL {
-            return false;
+        match self.read() {
+            Ok(Some(c)) => constant_time_eq(c.as_bytes(), presented.trim().as_bytes()),
+            _ => false,
         }
-        constant_time_eq(self.code.as_bytes(), presented.trim().as_bytes())
     }
+}
+
+fn write_atomic(path: &Path, content: &str) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .with_context(|| format!("create {}", parent.display()))?;
+    }
+    let tmp = path.with_extension("txt.tmp");
+    std::fs::write(&tmp, content).with_context(|| format!("write {}", tmp.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
+    }
+    std::fs::rename(&tmp, path)
+        .with_context(|| format!("rename {} → {}", tmp.display(), path.display()))?;
+    Ok(())
 }
 
 #[derive(Debug, Clone)]

@@ -6,7 +6,7 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use clap::{Args, Subcommand};
 
-use crate::mcp::{self, auth::Tokens};
+use crate::mcp::{self, auth::Tokens, oauth::Pairing};
 
 use super::GlobalOpts;
 
@@ -44,6 +44,24 @@ pub struct McpArgs {
 pub enum McpSub {
     /// Manage bearer tokens used by the HTTP transport's auth gate.
     Token(TokenArgs),
+    /// Show / rotate / clear the pairing code consumed by the OAuth consent page.
+    Pairing(PairingArgs),
+}
+
+#[derive(Args, Debug)]
+pub struct PairingArgs {
+    #[command(subcommand)]
+    pub sub: PairingSub,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum PairingSub {
+    /// Print the current pairing code (creates one if absent).
+    Show,
+    /// Generate a new pairing code, invalidating the old one.
+    Rotate,
+    /// Delete the pairing code — future OAuth attempts fail until `rotate`.
+    Clear,
 }
 
 #[derive(Args, Debug)]
@@ -72,6 +90,7 @@ pub enum TokenSub {
 pub async fn run(args: McpArgs, _opts: &GlobalOpts) -> Result<()> {
     match args.sub {
         Some(McpSub::Token(t)) => run_token(t).await,
+        Some(McpSub::Pairing(p)) => run_pairing(p).await,
         None if args.http => {
             let bind: SocketAddr = args
                 .bind
@@ -134,6 +153,33 @@ async fn run_token(args: TokenArgs) -> Result<()> {
             }
             let n = tokens.revoke(&prefix).await?;
             println!("Revoked {n} token(s) matching prefix {prefix:?}");
+        }
+    }
+    Ok(())
+}
+
+async fn run_pairing(args: PairingArgs) -> Result<()> {
+    let path = cool_api::paths::mcp_pairing_path();
+    let pairing = Pairing::open(path.clone())
+        .with_context(|| format!("open pairing file {}", path.display()))?;
+
+    match args.sub {
+        PairingSub::Show => {
+            let code = pairing.ensure()?;
+            println!("{code}");
+        }
+        PairingSub::Rotate => {
+            let code = pairing.rotate()?;
+            println!("New pairing code:");
+            println!();
+            println!("    {code}");
+            println!();
+            println!("Paste this into the AI client's consent page when authorizing.");
+            println!("Existing bearer tokens are unaffected; only future pairings change.");
+        }
+        PairingSub::Clear => {
+            pairing.clear()?;
+            println!("Pairing cleared — `cool mcp pairing rotate` to enable pairing again.");
         }
     }
     Ok(())
