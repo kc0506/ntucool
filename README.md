@@ -5,7 +5,7 @@
 
 NTU COOL (cool.ntu.edu.tw) CLI + MCP server + SDK (WIP).
 
-## DEmo
+## Usage
 
 How CLI works:
 
@@ -14,6 +14,8 @@ How CLI works:
 How MCP works with Claude Code:
 
 ![ntucool MCP server driven by Claude Code](demo/mcp.gif)
+
+Check [HTTP Server](#HTTP Server) for usage with clients like claude.ai / ChatGPT.
 
 
 ## Install
@@ -110,7 +112,6 @@ Some commands also ship an interactive TUI — e.g. `cool assignment`.
 
 ## MCP
 
-
 `cool mcp` runs a stdio MCP server. Claude Desktop / Cursor config:
 
 ```json
@@ -138,6 +139,31 @@ Some commands also ship an interactive TUI — e.g. `cool assignment`.
 | Pages | `pages_list`, `pages_get` |
 | PDFs | `pdf_search`, `pdf_extract` |
 | Self grading | `submissions_mine`, `grades_get` |
+
+### HTTP Server
+
+For security and privacy reasons, we do not host a HTTP MCP server. However, you can run `cool mcp --http` to host a HTTP MCP server by yourself. There are two options:
+
+1. Host the server on your computer, and use <TODO insert examples> for proxy.
+2. Host the server on a cloud machine, with e.g. Render.com.
+
+Here we give a step-by-step example for installing NTU COOL MCP on [claude.ai](https://claude.ai):
+1. Get a public url with Cloudflare tunnel:
+  <cloudflare tunnel commands>
+  You will get a url like `<url>`
+2. Start HTTP MCP server
+  <cool mcp>
+  It output a pair code, the output looks like this:
+  ```
+  <Example>
+  ```
+3. Go to https://claude.ai/customize/connectors > click "Add custom connector
+", type "NTU COOL" for name (or whatever you like), and paste <url/mcp> for the url.
+  ![Add connector panel](./assets/add-connector.png)
+4. Click "connect", then you will be redirected to an authorization page, where you type in the pairing code obtained in step 2. 
+  ![Authorization page](./assets/auth.png)
+
+
 
 ## Config
 
