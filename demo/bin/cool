@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Demo wrapper for `cool`.
+#
+# Runs the real `cool` binary, then pipes its output through redact.py so the
+# recorded GIF shows demo data instead of personal NTU COOL data. The demo
+# puts this directory first on PATH (see demo/record.sh) so `cool ...` in the
+# tape resolves here; the real binary is found further down PATH.
+self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+real=""
+IFS=: read -ra dirs <<<"$PATH"
+for d in "${dirs[@]}"; do
+  [[ "$d" != "$self_dir" && -x "$d/cool" ]] && { real="$d/cool"; break; }
+done
+[[ -n "$real" ]] || { echo "demo wrapper: real 'cool' not found on PATH" >&2; exit 127; }
+
+"$real" "$@" | python3 "$self_dir/../redact.py"

@@ -23,3 +23,10 @@ Cargo.lock.bak
 
 # Generic backup / scratch
 *.bak
+
+# Local git worktrees
+.claude/worktrees/
+
+# Demo recording: pre-redact buffer + scratch takes
+demo/*.raw.cast
+demo/mcp[0-9]*/
