@@ -15,7 +15,7 @@ ntucool is a single binary, `cool` — a CLI, with `cool mcp` running the MCP se
 
 ### Claude Code Quickstart
 
-This repo contains a Claude Code plugin — a usage skill for AI agents, the `/ntucool:setup` command, and the MCP server config.
+This repo provides a Claude Code plugin. Note that it only contains skills/commands, and the MCP server config, not the `cool` binary.
 
 ```
 /plugin marketplace add kc0506/ntucool
@@ -64,6 +64,8 @@ The core of `ntucool` — the `cool` binary — is agent-framework-agnostic. Any
 
 ## CLI
 
+![cool CLI demo](demo/cli.gif)
+
 ```sh
 cool whoami
 cool course list
@@ -101,6 +103,8 @@ Some commands also ship an interactive TUI — e.g. `cool assignment`.
 | `cool grade [--course <id>]` | Per-course grade summary. |
 
 ## MCP
+
+![ntucool MCP server driven by Claude Code](demo/mcp.gif)
 
 `cool mcp` runs a stdio MCP server. Claude Desktop / Cursor config:
 
