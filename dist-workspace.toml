@@ -22,7 +22,9 @@ targets = [
 ]
 # Path that installers place binaries in
 install-path = "CARGO_HOME"
-# Don't install an updater program
-install-updater = false
+# Drop an install-receipt that the embedded `cool update` subcommand
+# (axoupdater) reads to perform self-updates. Note: this only writes the
+# receipt; the updater logic itself lives in cool-cli/src/commands/update.rs.
+install-updater = true
 # Validate-only on PRs (no upload)
 pr-run-mode = "plan"
