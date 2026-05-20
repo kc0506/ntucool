@@ -15,7 +15,7 @@ How MCP works with Claude Code:
 
 ![ntucool MCP server driven by Claude Code](demo/mcp.gif)
 
-Check [HTTP Server](#http-server) for usage with clients like claude.ai / ChatGPT.
+Check [HTTP Server](#http-server) for usage with clients like Claude.ai / ChatGPT.
 
 
 
@@ -143,27 +143,72 @@ Some commands also ship an interactive TUI — e.g. `cool assignment`.
 
 ### HTTP Server
 
-For security and privacy reasons, we do not host a HTTP MCP server. However, you can run `cool mcp --http` to host a HTTP MCP server by yourself. There are two options:
+For privacy reasons we don't host a shared HTTP MCP server — your credantials grants full read+write access to your entire NTU COOL account, so it has to stay on a machine you control. Run `cool mcp --http` somewhere and expose it over HTTPS. Two common shapes:
 
-1. Host the server on your computer, and use <TODO insert examples> for proxy.
-2. Host the server on a cloud machine, with e.g. Render.com.
+1. **Local machine + tunnel** (the path walked through below): your laptop runs `cool mcp --http`, a tunnel like [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) or [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) terminates TLS and forwards to it.
+2. **Always-on cloud VM** that already has TLS in front (caddy / nginx + Let's Encrypt, or a host like Fly.io that gives you `https://*.fly.dev`). You still need to `cool login` once on that machine for the SAML flow.
 
-Here we give a step-by-step example for installing NTU COOL MCP on [claude.ai](https://claude.ai):
-1. Get a public url with Cloudflare tunnel:
-  <cloudflare tunnel commands>
-  You will get a url like `<url>`
-2. Start HTTP MCP server
-  <cool mcp>
-  It output a pair code, the output looks like this:
-  ```
-  <Example>
-  ```
-3. Go to https://claude.ai/customize/connectors > click "Add custom connector
-", type "NTU COOL" for name (or whatever you like), and paste <url/mcp> for the url.
-  ![Add connector panel](./assets/add-connector.png)
-4. Click "connect", then you will be redirected to an authorization page, where you type in the pairing code obtained in step 2. 
-  ![Authorization page](./assets/auth.png)
+Below we provide an end-to-end example to configure Claude.ai connector via a Cloudflare quick tunnel. The URL is throwaway (changes every restart) — fine for trying things out. Once it works, switch to a named tunnel or your own domain for a stable URL.
 
+1. **Get a public URL.** In one terminal, leave this running:
+
+   ```sh
+   cloudflared tunnel --url http://127.0.0.1:8765
+   ```
+
+   After a few seconds it prints something like:
+
+   ```
+   +--------------------------------------------------------------------------------------------+
+   |  Your quick Tunnel has been created! Visit it at (it may take some time to be reachable):  |
+   |  https://joy-described-engaging-produces.trycloudflare.com                                 |
+   +--------------------------------------------------------------------------------------------+
+   ```
+
+
+2. **Start the HTTP MCP server**, telling it the public URL it sits behind (use the URL from step 1):
+
+   ```sh
+   cool mcp --http --public-base https://joy-described-engaging-produces.trycloudflare.com
+   ```
+
+   Example output:
+
+   ```
+     cool mcp — HTTP listening on http://127.0.0.1:8765
+     Public base: https://joy-described-engaging-produces.trycloudflare.com
+
+     Pairing code (rotate with `cool mcp pairing rotate`):
+
+         X3L4-2K3K
+
+     Add to AI client: https://joy-described-engaging-produces.trycloudflare.com/mcp
+   ```
+
+   `cool mcp pairing show` prints the same code later if you missed it (handy for headless / ssh setups).
+
+3. **Add the connector to Claude.ai.** Go to <https://claude.ai/settings/connectors> -> "Add custom connector", name it "NTU COOL" (or anything), paste `https://joy-described-engaging-produces.trycloudflare.com/mcp` as the URL.
+  <img src="./assets/add-connector.png" alt="Add connector panel" width="400">
+
+4. **Click "Connect".** Claude opens an authorization page in a new tab; paste the pairing code from step 2.
+  <img src="./assets/auth.png" alt="Authorization page" width="400">
+
+   Done — Claude.ai gets a long-lived bearer for this connector and stops asking for the pairing code. Subsequent restarts of `cool mcp --http` don't require re-pairing.
+
+#### Managing access
+
+```sh
+cool mcp pairing show         # print current pairing code (creates one if missing)
+cool mcp pairing rotate       # new code; already-paired connectors unaffected
+cool mcp pairing clear        # disable pairing entirely until rotated again
+
+cool mcp token list           # list bearers (showing prefix + label)
+cool mcp token revoke <pfx>   # revoke one connector
+cool mcp token new            # mint a static bearer for clients that don't speak
+                              # OAuth (paste as Authorization: Bearer …) —
+                              # e.g. VS Code / Cursor / Claude Code, where stdio
+                              # via `cool mcp` is usually simpler anyway
+```
 
 
 ## Config
