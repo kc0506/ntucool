@@ -8,6 +8,7 @@ pub mod login;
 pub mod logout;
 pub mod module;
 pub mod submission;
+pub mod update;
 pub mod user;
 pub mod whoami;
 
@@ -82,6 +83,9 @@ pub enum Commands {
 
     /// Run the MCP server on stdio (for Claude Desktop / Cursor / Claude Code)
     Mcp,
+
+    /// Self-update to the latest release (binaries installed via the installer script only)
+    Update,
 }
 
 /// Construct a lazy `CoolClient`. If session.json is missing or expired
