@@ -6,6 +6,7 @@ pub mod file;
 pub mod grade;
 pub mod login;
 pub mod logout;
+pub mod mcp;
 pub mod module;
 pub mod submission;
 pub mod update;
@@ -81,8 +82,9 @@ pub enum Commands {
     /// Per-course grade summary
     Grade(grade::GradeArgs),
 
-    /// Run the MCP server on stdio (for Claude Desktop / Cursor / Claude Code)
-    Mcp,
+    /// MCP server — defaults to stdio (Claude Desktop / Cursor / Claude Code).
+    /// Pass `--http` to serve over HTTP (for remote AI clients via a tunnel).
+    Mcp(mcp::McpArgs),
 
     /// Self-update to the latest release (binaries installed via the installer script only)
     Update,

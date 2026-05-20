@@ -62,3 +62,7 @@ pub fn mcp_text_cache_dir() -> PathBuf {
 pub fn mcp_publish_dir() -> PathBuf {
     xdg_data_home().join("cool-mcp").join("files")
 }
+
+pub fn mcp_tokens_path() -> PathBuf {
+    xdg_data_home().join("cool-mcp").join("tokens.json")
+}

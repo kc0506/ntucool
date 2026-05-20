@@ -39,9 +39,23 @@ indicatif = "0.17"
 axoupdater = "0.10"
 
 # `cool mcp` — MCP server
-rmcp = { version = "0.8", features = ["server", "macros", "transport-io"] }
+rmcp = { version = "0.8", features = [
+    "server",
+    "macros",
+    "transport-io",
+    "transport-streamable-http-server",
+] }
 schemars = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-axum = { version = "0.8", default-features = false, features = ["tokio", "http1"] }
+axum = { version = "0.8", default-features = false, features = [
+    "tokio",
+    "http1",
+    "http2",
+    "json",
+    "form",
+    "query",
+] }
 rand = "0.8"
+sha2 = "0.10"
+base64 = "0.22"

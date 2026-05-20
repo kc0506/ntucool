@@ -140,6 +140,7 @@ struct HttpState {
     tokens: Arc<Mutex<HashMap<String, TokenEntry>>>,
 }
 
+#[derive(Clone)]
 pub struct HttpPublisher {
     public_base: String,
     ttl: Duration,
@@ -148,24 +149,37 @@ pub struct HttpPublisher {
 }
 
 impl HttpPublisher {
-    /// Bind to `bind_addr`, spawn the axum server in a background task,
-    /// and return a publisher tied to it. `public_base_override` is used
-    /// when fronted by a reverse proxy; otherwise we derive `http://addr`.
+    /// Construct a publisher without binding any socket. Use [`router`] to get
+    /// the `/files/{token}` axum sub-router and mount it into the caller's app.
+    pub fn new(public_base: String, ttl: Duration) -> Self {
+        let state = HttpState {
+            tokens: Arc::new(Mutex::new(HashMap::new())),
+        };
+        Self {
+            public_base,
+            ttl,
+            state,
+            by_cache: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    /// `/files/{token}` sub-router. Mount under the root: `Router::new().merge(p.router())`.
+    pub fn router(&self) -> axum::Router {
+        use axum::{routing::get, Router};
+        Router::new()
+            .route("/files/{token}", get(serve_token))
+            .with_state(self.state.clone())
+    }
+
+    /// Bind to `bind_addr`, spawn an axum server serving just the files router,
+    /// and return a publisher tied to it. Legacy entry point used when MCP
+    /// itself runs on stdio but a side HTTP socket is needed for file bytes
+    /// (`COOL_MCP_FILE_MODE=http`).
     pub async fn start(
         bind_addr: SocketAddr,
         public_base_override: Option<String>,
         ttl: Duration,
     ) -> Result<Self> {
-        use axum::{routing::get, Router};
-
-        let state = HttpState {
-            tokens: Arc::new(Mutex::new(HashMap::new())),
-        };
-
-        let app = Router::new()
-            .route("/files/{token}", get(serve_token))
-            .with_state(state.clone());
-
         let listener = tokio::net::TcpListener::bind(bind_addr)
             .await
             .with_context(|| format!("bind {bind_addr}"))?;
@@ -174,18 +188,14 @@ impl HttpPublisher {
         let public_base = public_base_override.unwrap_or_else(|| format!("http://{actual}"));
         tracing::info!(%actual, %public_base, ttl_secs = ttl.as_secs(), "HTTP file server listening");
 
+        let pub_ = Self::new(public_base, ttl);
+        let app = pub_.router();
         tokio::spawn(async move {
             if let Err(e) = axum::serve(listener, app).await {
                 tracing::error!(error = %e, "axum server exited");
             }
         });
-
-        Ok(Self {
-            public_base,
-            ttl,
-            state,
-            by_cache: Arc::new(Mutex::new(HashMap::new())),
-        })
+        Ok(pub_)
     }
 
     pub fn public_base(&self) -> &str {
@@ -196,7 +206,7 @@ impl HttpPublisher {
         self.ttl
     }
 
-    async fn publish(&self, cached: CachedFile) -> Result<FilesFetchResult> {
+    pub(super) async fn publish(&self, cached: CachedFile) -> Result<FilesFetchResult> {
         let now = SystemTime::now();
 
         // Idempotent reuse: same cache_path within TTL → same token.

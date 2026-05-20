@@ -9,11 +9,14 @@
 //! for the spec; if a tool description and `cool_tools::types` shape disagree,
 //! the spec wins.
 
+pub mod auth;
 mod file_server;
+mod oauth;
 
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -24,13 +27,18 @@ use rmcp::{
     service::ServiceExt,
     tool, tool_handler, tool_router,
     transport::io::stdio,
+    transport::streamable_http_server::{
+        session::local::LocalSessionManager, StreamableHttpServerConfig, StreamableHttpService,
+    },
     ErrorData, ServerHandler,
 };
 use serde::Deserialize;
 
 use cool_api::CoolClient;
 
+use self::auth::{AuthState, Tokens};
 use self::file_server::{FileServer, HttpPublisher, StdioPublisher};
+use self::oauth::{OAuthState, PairingCode};
 
 #[derive(Clone)]
 struct CoolServer {
@@ -827,9 +835,52 @@ fn default_stdio_output_dir() -> PathBuf {
     cool_api::paths::mcp_publish_dir()
 }
 
+fn install_tracing() {
+    use std::sync::OnceLock;
+    static ONCE: OnceLock<()> = OnceLock::new();
+    ONCE.get_or_init(|| {
+        let _ = tracing_subscriber::fmt()
+            .with_writer(std::io::stderr)
+            .with_env_filter(
+                tracing_subscriber::EnvFilter::try_from_default_env()
+                    .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+            )
+            .try_init();
+    });
+}
+
+fn build_client() -> CoolClient {
+    // Lazy client: starts up cleanly even when no session.json exists yet.
+    // The first authenticated tool call drives the relogin chain (which
+    // requires credentials.json + password_cmd to succeed; otherwise the
+    // call surfaces a clear 'no credentials' error to the AI client).
+    let client = CoolClient::from_default_session_lazy();
+    let path = cool_api::session::Session::default_path();
+    match cool_api::session::Session::load(&path) {
+        Ok(s) if s.is_likely_expired() => tracing::warn!(
+            age_hours = s.age_hours(),
+            "Session likely expired (>24h since login); 401 retry will use saved credentials"
+        ),
+        Ok(s) => tracing::info!(age_hours = s.age_hours(), "Session loaded"),
+        Err(_) => tracing::warn!(
+            "No session.json found; will attempt login via saved credentials on first request"
+        ),
+    }
+    client
+}
+
+fn ensure_cache_dirs() -> (PathBuf, PathBuf) {
+    let cache_dir = cool_api::paths::mcp_files_cache_dir();
+    let text_cache_dir = cool_api::paths::mcp_text_cache_dir();
+    std::fs::create_dir_all(&cache_dir).ok();
+    std::fs::create_dir_all(&text_cache_dir).ok();
+    (cache_dir, text_cache_dir)
+}
+
 /// Build the publisher requested by env. Async because `HttpPublisher::start`
-/// has to bind a TCP socket.
-async fn build_file_server() -> Result<FileServer> {
+/// has to bind a TCP socket. Only used by the stdio entry point — `--http`
+/// builds its own consolidated axum app via [`serve_http`].
+async fn build_file_server_env() -> Result<FileServer> {
     let mode = std::env::var("COOL_MCP_FILE_MODE").unwrap_or_else(|_| "stdio".into());
     match mode.as_str() {
         "stdio" => {
@@ -861,43 +912,14 @@ fn json_result<T: serde::Serialize>(value: &T) -> Result<CallToolResult, ErrorDa
     Ok(CallToolResult::success(vec![Content::text(text)]))
 }
 
-/// Entry point for the `cool mcp` subcommand — runs the MCP server on stdio
-/// until the client disconnects.
-pub async fn serve() -> Result<()> {
-    // Log to stderr only — stdout is reserved for the MCP transport.
-    tracing_subscriber::fmt()
-        .with_writer(std::io::stderr)
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
-        )
-        .init();
+/// stdio entry — `cool mcp` (default). Reads JSON-RPC frames off stdin/stdout
+/// until the client disconnects. Used by Claude Desktop / Cursor / Claude Code.
+pub async fn serve_stdio() -> Result<()> {
+    install_tracing();
+    let client = build_client();
+    let (cache_dir, text_cache_dir) = ensure_cache_dirs();
 
-    // Lazy client: starts up cleanly even when no session.json exists yet.
-    // The first authenticated tool call drives the relogin chain (which
-    // requires credentials.json + password_cmd to succeed; otherwise the
-    // call surfaces a clear 'no credentials' error to the AI client).
-    let client = CoolClient::from_default_session_lazy();
-    {
-        let path = cool_api::session::Session::default_path();
-        match cool_api::session::Session::load(&path) {
-            Ok(s) if s.is_likely_expired() => tracing::warn!(
-                age_hours = s.age_hours(),
-                "Session likely expired (>24h since login); 401 retry will use saved credentials"
-            ),
-            Ok(s) => tracing::info!(age_hours = s.age_hours(), "Session loaded"),
-            Err(_) => tracing::warn!(
-                "No session.json found; will attempt login via saved credentials on first request"
-            ),
-        }
-    }
-
-    let cache_dir = cool_api::paths::mcp_files_cache_dir();
-    let text_cache_dir = cool_api::paths::mcp_text_cache_dir();
-    std::fs::create_dir_all(&cache_dir).ok();
-    std::fs::create_dir_all(&text_cache_dir).ok();
-
-    let file_server = build_file_server().await?;
+    let file_server = build_file_server_env().await?;
     tracing::info!(
         cache_dir = %cache_dir.display(),
         text_cache_dir = %text_cache_dir.display(),
@@ -909,5 +931,114 @@ pub async fn serve() -> Result<()> {
     let running = server.serve(stdio()).await?;
     let reason = running.waiting().await?;
     tracing::info!(?reason, "cool mcp — MCP server exited");
+    Ok(())
+}
+
+/// HTTP entry — `cool mcp --http`. One axum app fronting: MCP JSON-RPC on
+/// `/mcp`, file bytes on `/files/{token}`, and (unless `--no-auth`) the
+/// OAuth 2.1 + PKCE shim under `/.well-known/*`, `/register`, `/authorize`,
+/// `/token`. A bearer middleware gates `/mcp`; file URLs stay readable
+/// without bearer (the 32-hex token already gates them, and AI clients fetch
+/// them as opaque URIs without our header).
+pub struct HttpServeOpts {
+    pub bind: SocketAddr,
+    pub public_base: Option<String>,
+    pub no_auth: bool,
+    pub ttl: Duration,
+}
+
+pub async fn serve_http(opts: HttpServeOpts) -> Result<()> {
+    install_tracing();
+    let client = build_client();
+    let (cache_dir, text_cache_dir) = ensure_cache_dirs();
+
+    let listener = tokio::net::TcpListener::bind(opts.bind)
+        .await
+        .with_context(|| format!("bind {}", opts.bind))?;
+    let actual = listener.local_addr()?;
+    let public_base = opts
+        .public_base
+        .clone()
+        .unwrap_or_else(|| format!("http://{actual}"));
+
+    // HttpPublisher is Clone — the underlying token map is Arc'd, so `router()`
+    // and `FileServer::Http(publisher)` share state.
+    let publisher = HttpPublisher::new(public_base.clone(), opts.ttl);
+    let files_router = publisher.router();
+
+    let template = CoolServer::new(
+        client,
+        cache_dir.clone(),
+        text_cache_dir.clone(),
+        FileServer::Http(publisher.clone()),
+    );
+    let mcp_service = StreamableHttpService::new(
+        {
+            let t = template.clone();
+            move || Ok(t.clone())
+        },
+        LocalSessionManager::default().into(),
+        StreamableHttpServerConfig::default(),
+    );
+
+    let app = if opts.no_auth {
+        eprintln!();
+        eprintln!("  cool mcp — HTTP listening on http://{actual}  [auth DISABLED]");
+        eprintln!("  Public base: {public_base}");
+        eprintln!();
+        axum::Router::new()
+            .nest_service("/mcp", mcp_service)
+            .merge(files_router)
+    } else {
+        let tokens = Tokens::open(cool_api::paths::mcp_tokens_path())?;
+        let pairing = Arc::new(PairingCode::fresh());
+        let auth_state = AuthState {
+            tokens: tokens.clone(),
+            public_base: public_base.clone(),
+        };
+        let oauth_state = OAuthState {
+            public_base: public_base.clone(),
+            tokens: tokens.clone(),
+            pairing: pairing.clone(),
+            authz_codes: Arc::new(Mutex::new(HashMap::new())),
+        };
+
+        let existing = tokens.list().await.len();
+        eprintln!();
+        eprintln!("  cool mcp — HTTP listening on http://{actual}");
+        eprintln!("  Public base: {public_base}");
+        eprintln!();
+        eprintln!("  Pairing code (valid 1h — paste into consent page):");
+        eprintln!();
+        eprintln!("      {}", pairing.display());
+        eprintln!();
+        eprintln!("  Add to AI client: {}/mcp", public_base.trim_end_matches('/'));
+        if existing > 0 {
+            eprintln!("  ({existing} bearer token(s) already in store — `cool mcp token list`)");
+        }
+        eprintln!();
+
+        // `route_layer` applies the bearer gate only to routes registered
+        // before the call — i.e. just `/mcp`. Subsequent `.merge(...)` brings
+        // in unguarded files + oauth endpoints.
+        axum::Router::new()
+            .nest_service("/mcp", mcp_service)
+            .route_layer(axum::middleware::from_fn_with_state(
+                auth_state,
+                auth::require_bearer,
+            ))
+            .merge(files_router)
+            .merge(oauth::router(oauth_state))
+    };
+
+    tracing::info!(
+        cache_dir = %cache_dir.display(),
+        text_cache_dir = %text_cache_dir.display(),
+        %actual,
+        %public_base,
+        no_auth = opts.no_auth,
+        "cool mcp — MCP server starting on HTTP"
+    );
+    axum::serve(listener, app).await?;
     Ok(())
 }

@@ -32,7 +32,7 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
         Commands::User(sub) => commands::user::run(sub, opts).await,
         Commands::Submission(sub) => commands::submission::run(sub, opts).await,
         Commands::Grade(args) => commands::grade::run(args, opts).await,
-        Commands::Mcp => mcp::serve().await,
+        Commands::Mcp(args) => commands::mcp::run(args, opts).await,
         Commands::Update => commands::update::run().await,
     }
 }
