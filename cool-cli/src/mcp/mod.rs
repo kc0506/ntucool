@@ -740,11 +740,12 @@ impl CoolServer {
         (past due → marked late, overwriting an existing submission) abort unless \
         i_understand=true. Never set confirm or i_understand without the user's explicit \
         instruction to submit.\n\
-        Gated by write_level (env NTUCOOL_WRITE_LEVEL, else .ntucool.json): `none` \
-        (default) refuses every submit; `safe` allows only risk-free ones; `guarded` \
-        lets i_understand clear soft risks; `unguarded` skips all checks. confirm=false \
-        previews work at any level — if a submit is refused, the error says how to raise \
-        the level.")]
+        Gated by write_level (env NTUCOOL_WRITE_LEVEL, else nearest .ntucool.json \
+        walking parent dirs from cwd — project-scoped, no ~/.ntucool.json global tier): \
+        `none` (default) refuses every submit; `safe` allows only risk-free ones; \
+        `guarded` lets i_understand clear soft risks; `unguarded` skips all checks. \
+        confirm=false previews work at any level — if a submit is refused, the error \
+        says how to raise the level.")]
     async fn assignments_submit(
         &self,
         Parameters(args): Parameters<AssignmentsSubmitArgs>,

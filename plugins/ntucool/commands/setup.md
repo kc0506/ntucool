@@ -5,7 +5,7 @@ allowed-tools: Bash, AskUserQuestion
 
 # ntucool setup
 
-End state: `cool` on PATH, a valid NTU COOL session on disk, `cool whoami` works. Once that's true, the MCP tools (`cool mcp`) and the CLI both work end-to-end.
+End state: `cool` on PATH, a valid NTU COOL session on disk, `cool whoami` works. Once that's true, the MCP tools (`cool mcp`) and the CLI both work end-to-end — but **read-only**: `assignments_submit` is gated by `write_level` and refuses every submit at the default level (`none`). Surface this when you report setup complete (Step 3) so the user knows the gate exists and how to lift it.
 
 ## Step 0: Detect current state
 

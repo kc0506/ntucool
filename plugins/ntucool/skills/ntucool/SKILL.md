@@ -106,7 +106,7 @@ Don't regex the URLs. They're there as a fallback for humans.
 
 `assignments_submit` turns work in. It is the one tool that changes the user's record, so it is gated harder than anything else:
 
-- **Gated by `write_level`.** A single ordinal — `none` (default, refuses every submit) / `safe` (only risk-free submissions) / `guarded` (`i_understand` clears soft risks) / `unguarded` (no checks). Resolved from env `NTUCOOL_WRITE_LEVEL`, else the nearest `.ntucool.json` walking up from cwd, else `none`. When a submit is refused the error states how to raise the level — relay that to the user; don't change `write_level` yourself.
+- **Gated by `write_level`.** A single ordinal — `none` (default, refuses every submit) / `safe` (only risk-free submissions) / `guarded` (`i_understand` clears soft risks) / `unguarded` (no checks). Resolved from env `NTUCOOL_WRITE_LEVEL`, else the nearest `.ntucool.json` walking parent dirs from cwd, else `none`. **Project-scoped — there is no `~/.ntucool.json` global tier**; the walk-up only crosses `$HOME` incidentally and only when cwd is under it, so don't rely on that. When a submit is refused the error states how to raise the level — relay that to the user; don't change `write_level` yourself.
 - **Two-stage.** Call with `confirm=false` first (the default) — it returns a `SubmitPreflight` (what would be submitted + every risk) and submits *nothing*. `confirm=false` previews work at any level, including `none`. Show it to the user. Only call `confirm=true` after they explicitly say to submit.
 - **Never auto-confirm.** Do not set `confirm` or `i_understand` on your own initiative — both require the user's explicit go-ahead in the conversation.
 
