@@ -112,7 +112,7 @@ Don't regex the URLs. They're there as a fallback for humans.
 
 Risks come back with severity `hard` or `soft`. Hard (wrong submission type, locked, past lock date, disallowed file extension) abort at `safe`/`guarded` — Canvas would reject them anyway. Soft (`past_due` → late, `overwrites_existing` → new attempt) abort unless `write_level` is `guarded` and you pass `i_understand=true`.
 
-Provide either `files` (paths on the machine running cool-mcp → `online_upload`) or `text` (→ `online_text_entry`), never both. Per the non-goals: don't generate the answer content yourself — submit only what the user gives you.
+Provide either `files` (paths on the machine running the MCP server → `online_upload`) or `text` (→ `online_text_entry`), never both. Per the non-goals: don't generate the answer content yourself — submit only what the user gives you.
 
 ### Files: metadata vs bytes
 

@@ -80,6 +80,8 @@ cool whoami
 Should print the user's display name, `login_id`, and `primary_email`. If yes — setup is complete. Tell the user:
 
 > Setup is complete. The MCP server (`cool mcp`) reads the same session/credentials, so the ntucool tools will work in this conversation. If Claude Code already tried to start the MCP server before `cool` was installed and cached a failure, restart Claude Code once.
+>
+> Read access works immediately. **Submitting assignments is disabled by default** (`write_level = none`) — if you want the assistant to be able to turn work in on your behalf, drop a `.ntucool.json` with `{"write_level": "guarded"}` in your project root. See `docs/TOOLS.md` for the full level matrix.
 
 If `cool whoami` errors, map by error:
 
