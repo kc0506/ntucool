@@ -106,7 +106,7 @@ Some commands also ship an interactive TUI — e.g. `cool assignment`.
 | `cool discussion list/show` | Discussion topics. |
 | `cool module list/show` | Modules; `list` returns items inline. |
 | `cool module download <course> <module>` | Bulk file download with multi-progress bars. **CLI-only**. |
-| `cool file ls/download/upload` | File ops. **`upload` is CLI-only**. |
+| `cool file ls/download/upload` | File ops. |
 | `cool user get <user_id>` | Look up another user (name + avatar; no email at student privilege). |
 | `cool submission mine [--course] [--status]` | Self submissions across one / all active courses. |
 | `cool grade [--course <id>]` | Per-course grade summary. |
