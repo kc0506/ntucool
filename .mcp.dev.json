@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "ntucool-dev": {
+      "command": "cargo",
+      "args": [
+        "run",
+        "--quiet",
+        "-p",
+        "ntucool",
+        "--",
+        "mcp"
+      ]
+    }
+  }
+}

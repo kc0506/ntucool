@@ -2,7 +2,9 @@
   "mcpServers": {
     "ntucool": {
       "command": "cool",
-      "args": ["mcp"]
+      "args": [
+        "mcp"
+      ]
     }
   }
 }

@@ -19,6 +19,7 @@ Cargo.lock.bak
 # Local environment overrides
 .env
 .envrc
+.mcp.local.json
 
 # Generic backup / scratch
 *.bak
