@@ -80,6 +80,12 @@ struct CoursesGetArgs {
 struct UsersGetArgs {
     /// Canvas user ID. Use `whoami` for the logged-in user (richer fields).
     user_id: i64,
+    /// Optional course scope. When set, looks the user up via
+    /// `/api/v1/courses/:course_id/users/:id` — required at student privilege
+    /// to resolve teachers/classmates, since the global `/users/:id` only
+    /// returns your own id.
+    #[serde(default)]
+    course_id: Option<i64>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -302,14 +308,17 @@ impl CoolServer {
 
     #[tool(description = "Look up a user by Canvas user_id. Returns UserSummary \
         {id, name, short_name, sortable_name, login_id?, email?, avatar_url?}. \
-        login_id and email are typically `null` for non-self users at student \
-        privilege — Canvas only exposes them to admins/teachers or the user \
-        themselves. For the logged-in user use `whoami` (returns richer ProfileSummary).")]
+        Two routes: omit `course_id` to hit /api/v1/users/:id — at student \
+        privilege this only resolves the logged-in user's own id. Pass \
+        `course_id` to hit /api/v1/courses/:course_id/users/:id, which \
+        resolves any user visible in that course (teachers, classmates, TAs); \
+        `login_id`/`email` may still be `null` because Canvas masks them by \
+        privilege. Use `whoami` for yourself (richer ProfileSummary).")]
     async fn users_get(
         &self,
         Parameters(args): Parameters<UsersGetArgs>,
     ) -> Result<CallToolResult, ErrorData> {
-        let user = cool_tools::users::users_get(&self.client, args.user_id)
+        let user = cool_tools::users::users_get(&self.client, args.user_id, args.course_id)
             .await
             .map_err(to_mcp_err)?;
         json_result(&user)
@@ -589,7 +598,8 @@ impl CoolServer {
 
     // ── Tier 1: pages ──────────────────────────────────────────────────────
 
-    #[tool(description = "List a course's wiki pages. Returns [PageSummary {course_id, url, title, updated_at}].")]
+    #[tool(description = "List a course's wiki pages. Returns [PageSummary {course_id, url, title, updated_at}]. \
+        Returns an empty list when the course has the Pages feature disabled (default_view != \"wiki\").")]
     async fn pages_list(
         &self,
         Parameters(args): Parameters<PagesListArgs>,

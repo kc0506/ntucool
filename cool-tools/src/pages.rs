@@ -33,7 +33,14 @@ pub async fn list_summaries(
     let mut stream =
         std::pin::pin!(endpoints::list_pages_courses(client, &course_id_str, &params));
     while let Some(item) = stream.next().await {
-        let page: CanvasPage = item?;
+        let page: CanvasPage = match item {
+            Ok(page) => page,
+            // Canvas returns 404 for /courses/:id/pages when the course has the
+            // Pages feature turned off (default_view != "wiki"). No Pages tab
+            // means "no pages" — report an empty list, not an error.
+            Err(e) if e.is_not_found() => return Ok(Vec::new()),
+            Err(e) => return Err(e.into()),
+        };
         out.push(PageSummary {
             course_id,
             url: page.url.unwrap_or_default(),

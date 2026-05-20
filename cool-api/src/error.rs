@@ -35,3 +35,21 @@ pub enum Error {
     #[error("IO error: {0}")]
     Io(String),
 }
+
+impl Error {
+    /// HTTP status carried by this error, if it came from a non-2xx response
+    /// (`reqwest`'s `error_for_status`). `None` for non-HTTP variants.
+    pub fn http_status(&self) -> Option<reqwest::StatusCode> {
+        match self {
+            Error::Http(e) => e.status(),
+            _ => None,
+        }
+    }
+
+    /// True when this is an HTTP 404. Canvas uses 404 both for genuinely
+    /// missing resources and for endpoints disabled on a course (e.g. the
+    /// Pages tab) or hidden by privilege — callers decide which.
+    pub fn is_not_found(&self) -> bool {
+        self.http_status() == Some(reqwest::StatusCode::NOT_FOUND)
+    }
+}
