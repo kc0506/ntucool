@@ -188,10 +188,10 @@ Below we provide an end-to-end example to configure Claude.ai connector via a Cl
    `cool mcp pairing show` prints the same code later if you missed it (handy for headless / ssh setups).
 
 3. **Add the connector to Claude.ai.** Go to <https://claude.ai/settings/connectors> -> "Add custom connector", name it "NTU COOL" (or anything), paste `https://joy-described-engaging-produces.trycloudflare.com/mcp` as the URL.
-  <img src="./assets/add-connector.png" alt="Add connector panel" width="400">
+    <img src="./assets/add-connector.png" alt="Add connector panel" width="400">
 
 4. **Click "Connect".** Claude opens an authorization page in a new tab; paste the pairing code from step 2.
-  <img src="./assets/auth.png" alt="Authorization page" width="400">
+    <img src="./assets/auth.png" alt="Authorization page" width="400">
 
    Done — Claude.ai gets a long-lived bearer for this connector and stops asking for the pairing code. Subsequent restarts of `cool mcp --http` don't require re-pairing.
 
