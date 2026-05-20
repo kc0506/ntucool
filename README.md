@@ -15,7 +15,8 @@ How MCP works with Claude Code:
 
 ![ntucool MCP server driven by Claude Code](demo/mcp.gif)
 
-Check [HTTP Server](#HTTP Server) for usage with clients like claude.ai / ChatGPT.
+Check [HTTP Server](#http-server) for usage with clients like claude.ai / ChatGPT.
+
 
 
 ## Install
