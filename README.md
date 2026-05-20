@@ -3,11 +3,18 @@
 > [!WARNING]
 > This is an **unofficial** project. Use it at your own risk, and responsibly.
 
-NTU COOL (cool.ntu.edu.tw) CLI + MCP server.
+NTU COOL (cool.ntu.edu.tw) CLI + MCP server + SDK (WIP).
 
-It also includes an NTU COOL SDK — currently Rust only, with Python and JavaScript / TypeScript planned.
+## DEmo
 
-NTU-only: login goes through NTU's ADFS SAML flow. The interfaces follow Canvas LMS but are adapted to NTU's Canvas instance.
+How CLI works:
+
+![cool CLI demo](demo/cli.gif)
+
+How MCP works with Claude Code:
+
+![ntucool MCP server driven by Claude Code](demo/mcp.gif)
+
 
 ## Install
 
@@ -64,7 +71,6 @@ The core of `ntucool` — the `cool` binary — is agent-framework-agnostic. Any
 
 ## CLI
 
-![cool CLI demo](demo/cli.gif)
 
 ```sh
 cool whoami
@@ -104,7 +110,6 @@ Some commands also ship an interactive TUI — e.g. `cool assignment`.
 
 ## MCP
 
-![ntucool MCP server driven by Claude Code](demo/mcp.gif)
 
 `cool mcp` runs a stdio MCP server. Claude Desktop / Cursor config:
 
