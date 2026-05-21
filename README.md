@@ -143,7 +143,7 @@ Some commands also ship an interactive TUI — e.g. `cool assignment`.
 
 ### HTTP Server
 
-For privacy reasons we don't host a shared HTTP MCP server — your credantials grants full read+write access to your entire NTU COOL account, so it has to stay on a machine you control. Run `cool mcp --http` somewhere and expose it over HTTPS. Two common shapes:
+For privacy reasons we don't host a shared HTTP MCP server — your credentials grants full read+write access to your entire NTU COOL account, so it has to stay on a machine you control. Run `cool mcp --http` somewhere and expose it over HTTPS. Two common shapes:
 
 1. **Local machine + tunnel** (the path walked through below): your laptop runs `cool mcp --http`, a tunnel like [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) or [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) terminates TLS and forwards to it.
 2. **Always-on cloud VM** that already has TLS in front (caddy / nginx + Let's Encrypt, or a host like Fly.io that gives you `https://*.fly.dev`). You still need to `cool login` once on that machine for the SAML flow.
