@@ -395,20 +395,28 @@ async fn fetch_courses_cached(client: &CoolClient) -> Result<Vec<Course>> {
 }
 
 async fn fetch_active_from_api(client: &CoolClient) -> Result<Vec<Course>> {
-    let params = ListYourCoursesParams {
-        enrollment_type: None,
-        enrollment_role: None,
-        enrollment_role_id: None,
-        enrollment_state: Some("active".to_string()),
-        exclude_blueprint_courses: None,
-        include: None,
-        state: None,
-    };
+    // Manual tuple-query (not `ListYourCoursesParams`) so we can pass
+    // `include[]=term`: reqwest's `.query()` uses `serde_urlencoded`, which
+    // can't serialize the params struct's `Vec<String>` include field — the
+    // same limitation `list_all` works around. Without term here the active
+    // listing (and its `CourseSummary`) reports `term: null`, unlike the
+    // `filter=all` path which carries the semester label.
+    let query = [
+        ("enrollment_state", "active"),
+        ("include[]", "term"),
+        ("per_page", "50"),
+    ];
 
     let mut courses: Vec<Course> = Vec::new();
-    let mut stream = std::pin::pin!(endpoints::list_your_courses(client, &params));
-    while let Some(item) = stream.next().await {
-        courses.push(item?);
+    let mut next_url: Option<String> = None;
+    loop {
+        let path = next_url.as_deref().unwrap_or("/api/v1/courses");
+        let page: PaginatedResponse<Course> = client.get_paginated(path, Some(&query)).await?;
+        courses.extend(page.items);
+        match page.next_url {
+            Some(url) => next_url = Some(url),
+            None => break,
+        }
     }
     Ok(courses)
 }

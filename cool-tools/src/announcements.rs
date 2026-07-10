@@ -1,11 +1,20 @@
-//! Announcements — Canvas exposes them via `discussion_topics` filtered by
-//! announcement flag, and via the global `/announcements` endpoint scoped by
-//! `context_codes[]=course_<id>`.
+//! Announcements — in Canvas an announcement is a `discussion_topic` with the
+//! announcement flag set, so we list them via
+//! `/courses/:id/discussion_topics?only_announcements=true` (the exact source
+//! the web "Announcements" tab reads).
+//!
+//! We deliberately avoid the global `/api/v1/announcements?context_codes[]`
+//! endpoint: it applies a default 14-day `start_date` window, so any
+//! announcement older than two weeks silently drops out of the listing even
+//! though `get` still fetches it fine. The course-scoped route has no such
+//! window and returns the full history.
 
 use anyhow::Result;
+use futures::StreamExt;
 
-use cool_api::client::PaginatedResponse;
+use cool_api::generated::endpoints;
 pub use cool_api::generated::models::DiscussionTopic;
+use cool_api::generated::params::ListDiscussionTopicsCoursesParams;
 use cool_api::CoolClient;
 
 use crate::attachments;
@@ -14,27 +23,28 @@ use crate::types::{AnnouncementDetail, AnnouncementSummary};
 
 /// List announcements for one course (most recent first, per Canvas default).
 ///
-/// Manual pagination with tuple query params: `ListAnnouncementsParams` has
-/// `context_codes: Vec<String>` which `serde_urlencoded` cannot serialize.
+/// Uses `only_announcements=true` on the course discussion-topics endpoint —
+/// no date window, unlike the global `/announcements` route (see module doc).
 pub async fn list(client: &CoolClient, course_id: i64) -> Result<Vec<DiscussionTopic>> {
-    let context_code = format!("course_{}", course_id);
-    let query = [
-        ("context_codes[]", context_code.as_str()),
-        ("per_page", "50"),
-    ];
+    let params = ListDiscussionTopicsCoursesParams {
+        only_announcements: Some(true),
+        include: None,
+        order_by: None,
+        scope: None,
+        filter_by: None,
+        search_term: None,
+        exclude_context_module_locked_topics: None,
+    };
 
+    let course_id_str = course_id.to_string();
     let mut out: Vec<DiscussionTopic> = Vec::new();
-    let mut next_url: Option<String> = None;
-
-    loop {
-        let path = next_url.as_deref().unwrap_or("/api/v1/announcements");
-        let page: PaginatedResponse<DiscussionTopic> =
-            client.get_paginated(path, Some(&query)).await?;
-        out.extend(page.items);
-        match page.next_url {
-            Some(url) => next_url = Some(url),
-            None => break,
-        }
+    let mut stream = std::pin::pin!(endpoints::list_discussion_topics_courses(
+        client,
+        &course_id_str,
+        &params
+    ));
+    while let Some(item) = stream.next().await {
+        out.push(item?);
     }
     Ok(out)
 }
